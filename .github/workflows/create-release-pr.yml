@@ -16,9 +16,24 @@ jobs:
   create-release-pr:
     runs-on: ubuntu-latest
     permissions:
+      # generate-notes API needs contents: write. The release PR itself is created
+      # with the GitHub App token below, so pull-requests: write is not needed here.
       contents: write
-      pull-requests: write
     steps:
+      - name: Create GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          # Least privilege: push the release branch (contents) and open the PR
+          # with its label and assignee (pull-requests / issues)
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
       - name: Checkout
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -99,6 +114,10 @@ jobs:
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@271a8d0340265f705b14b6d32b9829c1cb33d45e # v7.0.8
         with:
+          # Use the GitHub App token so this keeps working when the org disables
+          # "Allow GitHub Actions to create and approve pull requests".
+          # A PR opened by the App also triggers CI, unlike one opened by GITHUB_TOKEN.
+          token: ${{ steps.app-token.outputs.token }}
           branch: release/v${{ steps.version.outputs.version }}
           delete-branch: true
           title: "Release v${{ steps.version.outputs.version }}"
