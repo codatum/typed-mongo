@@ -13,6 +13,10 @@ jobs:
       github.event.pull_request.merged == true &&
       contains(github.event.pull_request.labels.*.name, 'Type: Release')
     runs-on: ubuntu-latest
+    # npm Trusted Publishing is configured to accept only this environment, and the
+    # environment only allows deployments from main. Without it, anyone with write access
+    # could publish from a branch by editing this workflow to run on push.
+    environment: npm-publish
     permissions:
       contents: write
       id-token: write  # OIDC
@@ -43,7 +47,7 @@ jobs:
           VERSION: ${{ steps.package.outputs.version }}
       
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.17.0
       
@@ -54,11 +58,12 @@ jobs:
           node-version: 'lts/*'
           registry-url: 'https://registry.npmjs.org'
       
-      - name: Install latest npm
+      - name: Install npm for Trusted Publishing
         if: steps.tag-check.outputs.exists == 'false'
         run: |
           echo "Current npm version: $(npm -v)"
-          npm install -g npm@latest
+          # Pinned: Trusted Publishing needs npm >= 11.5.1. Update deliberately.
+          npm install -g npm@11.21.3
           echo "Updated npm version: $(npm -v)"
       
       - name: Install dependencies
