@@ -1,16 +1,20 @@
 name: Claude Code
 on:
-  # anthropics/claude-code-action stops before running Claude unless the commenter has
-  # write access to the repository, so the trigger is not open to outside users.
+  # Anyone can comment on a public repository, so the job condition below only accepts
+  # comments from members and collaborators. anthropics/claude-code-action also stops
+  # before running Claude unless the commenter has write access.
   issue_comment:
     types: [created]
   pull_request_review_comment:
     types: [created]
 jobs:
   claude:
-    # The action only responds to @claude. Skip other comments so they do not start a job
-    # that holds write permissions and an ID token.
-    if: contains(github.event.comment.body, '@claude')
+    # The action only responds to @claude, and rejects users without write access, but only
+    # after the job has started with write permissions and an ID token. Skip other comments,
+    # and comments from outside users and bots, so they do not start a job at all.
+    if: >-
+      contains(github.event.comment.body, '@claude') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
